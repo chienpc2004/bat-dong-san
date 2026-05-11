@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Property {
+  id          String            @id @default(cuid())
+  title       String
+  price       Float
+  currency    String            @default("USD")
+  description String
+  isFeatured  Boolean           @default(false)
+  status      String            @default("Pending") // Changed default to Pending
+  bedrooms    Int
+  bathrooms   Int
+  area        Float
+  address     String
+  city        String
+  country     String            @default("Vietnam")
+  lat         Float?
+  lng         Float?
+  agentId     String?
+  userId      String?           // Added for user-posted properties
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  agent       Agent?            @relation(fields: [agentId], references: [id])
+  user        User?             @relation(fields: [userId], references: [id])
+  features    PropertyFeature[]
+  images      PropertyImage[]
+  wishlistedBy Wishlist[]       // Added for Wishlist functionality
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  url        String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model PropertyFeature {
+  id         String   @id @default(cuid())
+  icon       String
+  label      String
+  value      String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Agent {
+  id         String     @id @default(cuid())
+  name       String
+  phone      String
+  email      String     @unique
+  avatar     String?
+  properties Property[]
+}
+
+model BlogPost {
+  id        String   @id @default(cuid())
+  title     String
+  excerpt   String
+  content   String
+  category  String
+  author    String
+  image     String
+  readTime  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ContactLead {
+  id            String   @id @default(cuid())
+  name          String
+  email         String
+  phone         String
+  propertyTitle String?
+  message       String
+  status        String   @default("New")
+  createdAt     DateTime @default(now())
+}
+
+model SiteSettings {
+  id        Int     @id @default(autoincrement())
+  siteName  String  @default("HomeOS")
+  slogan    String  @default("Bất động sản HomeOS")
+  logoUrl   String?
+  email     String
+  phone     String
+  address   String
+  facebook  String?
+  instagram String?
+  linkedin  String?
+  youtube   String?
+}
+
+model User {
+  id            String         @id @default(cuid())
+  firebaseId    String?        @unique // Link to Firebase UID
+  email         String         @unique
+  password      String?        // Optional for Firebase users
+  name          String?
+  avatar        String?
+  role          String         @default("USER") // GUEST, USER, ADMIN
+  properties    Property[]
+  wishlist      Wishlist[]
+  notifications Notification[]
+  conversations Conversation[]
+  messages      ChatMessage[]
+  isVerified         Boolean        @default(false)
+  verificationStatus String?        // Pending, Approved, Rejected
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+}
+
+model Conversation {
+  id        String        @id @default(cuid())
+  users     User[]
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model ChatMessage {
+  id             String       @id @default(cuid())
+  content        String
+  senderId       String
+  conversationId String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  sender         User         @relation(fields: [senderId], references: [id])
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model Wishlist {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, propertyId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // 'PriceAlert', 'System', 'Moderation'
+  link      String?  // Optional link to property detail or other pages
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
