@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Montserrat', 'Inter', system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Playfair Display', serif;
+  --font-brand: 'Syne', sans-serif;
+  
+  --color-luxury-gold: #D4AF37;
+  --color-luxury-gold-dim: rgba(212, 175, 55, 0.5);
+  --color-luxury-black: #0A0A0A;
+  --color-luxury-charcoal: #1C1C1C;
+  --color-luxury-gray: #2A2A2A;
+  --color-luxury-light: #F8F9FA;
+}
+
+@layer base {
+  :root {
+    --background: var(--color-luxury-black);
+    --foreground: var(--color-luxury-light);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+  }
+}
+
+/* Custom Utilities for Luxury Theme */
+@layer utilities {
+  .text-gradient {
+    background: linear-gradient(to right, #D4AF37, #FFF8DC);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .mask-fade-edges {
+    mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  }
+}
+
+/* Animations */
+.magnetic-btn {
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
