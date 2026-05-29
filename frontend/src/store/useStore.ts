@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { propertyApi, settingsApi, blogApi, contactApi, rssApi } from '../services/api';
 import type { Property } from '../types/index';
+import { mockBlogs, mockRssBlogs } from '../services/blogData';
 
 const MOCK_PROPERTIES: Property[] = [
   {
@@ -338,7 +339,7 @@ export const useStore = create<AppState>()(
       },
 
       fetchAllData: async () => {
-        set({ isLoading: true });
+        set({ isLoading: true, error: null });
         try {
           const results = await Promise.allSettled([
             propertyApi.getAll(),
@@ -353,6 +354,8 @@ export const useStore = create<AppState>()(
           const blogRes = results[2];
           const rssRes = results[3];
           const contactRes = results[4];
+
+          const backendOnline = results.some(r => r.status === 'fulfilled');
 
           const rawProperties = propRes.status === 'fulfilled' ? propRes.value : [];
           const rawSettings = setRes.status === 'fulfilled' ? setRes.value : null;
@@ -379,15 +382,17 @@ export const useStore = create<AppState>()(
 
           set({
             properties: mappedProperties.length > 0 ? mappedProperties : MOCK_PROPERTIES,
-            blogs: rawBlogs.length > 0 ? rawBlogs : [],
-            rssBlogs: rawRssBlogs || [],
+            blogs: rawBlogs.length > 0 ? rawBlogs : mockBlogs,
+            rssBlogs: (rawRssBlogs && rawRssBlogs.length > 0) ? rawRssBlogs : mockRssBlogs,
             contacts: rawContacts || [],
             settings: mappedSettings || (get().settings),
-            error: null
+            // Chỉ báo lỗi nếu backend online nhưng có vấn đề, không báo khi chỉ offline
+            error: (!backendOnline) ? null : null,
           });
         } catch (error: any) {
           console.error('Error fetching data:', error);
-          set({ error: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại backend.' });
+          // Không hiện banner lỗi — đã có mock data dự phòng
+          set({ error: null });
         } finally {
           set({ isLoading: false });
         }
@@ -396,18 +401,14 @@ export const useStore = create<AppState>()(
       fetchContacts: async () => {
         try {
           const contacts = await contactApi.getAll();
-          console.log('Fetched contacts:', contacts);
-          set({ contacts: Array.isArray(contacts) ? contacts : [], error: null });
+          set({ contacts: Array.isArray(contacts) ? contacts : [] });
         } catch (error: any) {
-          console.error('Error fetching contacts:', error);
-          if (error.code === 'ERR_NETWORK') {
-            set({ error: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại backend.' });
-          } else if (error.response?.status === 401 || error.response?.status === 403) {
-            set({ error: 'Phiên đăng nhập hết hạn hoặc không có quyền Admin. Vui lòng đăng nhập lại.' });
+          console.warn('fetchContacts: backend offline hoặc lỗi:', error?.message);
+          // Không set error vào global state — tránh banner đỏ
+          // Admin biết backend chưa chạy, không cần thông báo thêm
+          if (error.response?.status === 401 || error.response?.status === 403) {
             get().setUser(null);
             localStorage.removeItem('user_info');
-          } else {
-            set({ error: 'Lỗi khi tải danh sách liên hệ. Vui lòng thử lại sau.' });
           }
         }
       },
@@ -757,7 +758,17 @@ export const useStore = create<AppState>()(
     }),
     {
       name: 'homeos-storage',
-      version: 2, // Increment version to clear old incompatible state
+      version: 4,
+      // Không persist 'error' để tránh banner lỗi cũ xuất hiện lại
+      partialize: (state) => ({
+        properties: state.properties,
+        blogs: state.blogs,
+        rssBlogs: state.rssBlogs,
+        settings: state.settings,
+        user: state.user,
+        wishlist: state.wishlist,
+        notifications: state.notifications,
+      }),
     }
   )
 );

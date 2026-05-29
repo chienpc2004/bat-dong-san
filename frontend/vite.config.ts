@@ -4,7 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  base: '/bat-dong-san/',
+  // Tự động dùng /bat-dong-san/ khi deploy GitHub Pages, / khi dev local
+  base: process.env.GITHUB_ACTIONS ? '/bat-dong-san/' : '/',
   plugins: [
     react(),
     tailwindcss(),

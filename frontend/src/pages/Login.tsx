@@ -26,24 +26,42 @@ export const Login = () => {
       const result = await signInWithPopup(auth, googleProvider);
       const token = await result.user.getIdToken();
       
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/user/profile`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const userData = await response.json();
-        setUser({ ...userData, token });
-        addToast(`Chào mừng ${userData.name} quay trở lại!`, 'success');
-        navigate('/');
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Backend authentication failed');
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/user/profile`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (response.ok) {
+          const userData = await response.json();
+          setUser({ ...userData, token });
+          addToast(`Chào mừng ${userData.name} quay trở lại!`, 'success');
+          navigate('/');
+          return;
+        }
+      } catch {
+        // Backend không chạy — dùng thông tin Firebase
       }
+
+      // Fallback: dùng thông tin từ Firebase
+      const firebaseUser = result.user;
+      setUser({
+        id: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        name: firebaseUser.displayName || 'Thành viên HomeOS',
+        avatar: firebaseUser.photoURL || '',
+        role: 'user',
+        token,
+      });
+      addToast(`Chào mừng ${firebaseUser.displayName || 'bạn'} đến với HomeOS!`, 'success');
+      navigate('/');
     } catch (err: any) {
-      setError(err.message);
-      addToast(err.message === 'Backend authentication failed' 
-        ? 'Backend chưa được cấu hình Firebase Service Account' 
-        : `Lỗi: ${err.message}`, 'error');
+      const msg = err.code === 'auth/popup-closed-by-user'
+        ? 'Đăng nhập bị huỷ.'
+        : err.code === 'auth/network-request-failed'
+        ? 'Lỗi kết nối mạng. Vui lòng thử lại.'
+        : `Đăng nhập thất bại: ${err.message}`;
+      setError(msg);
+      addToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -64,19 +82,44 @@ export const Login = () => {
       }
       
       const token = await userCredential.user.getIdToken();
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/user/profile`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const userData = await response.json();
-        setUser({ ...userData, token });
-        addToast(isLogin ? 'Đăng nhập thành công' : 'Đăng ký tài khoản thành công', 'success');
-        navigate('/');
+
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/user/profile`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (response.ok) {
+          const userData = await response.json();
+          setUser({ ...userData, token });
+          addToast(isLogin ? 'Đăng nhập thành công!' : 'Tạo tài khoản thành công!', 'success');
+          navigate('/');
+          return;
+        }
+      } catch {
+        // Backend không chạy — dùng thông tin Firebase
       }
+
+      // Fallback: dùng thông tin từ Firebase
+      const firebaseUser = userCredential.user;
+      setUser({
+        id: firebaseUser.uid,
+        email: firebaseUser.email || email,
+        name: firebaseUser.displayName || name || email.split('@')[0],
+        avatar: firebaseUser.photoURL || '',
+        role: 'user',
+        token,
+      });
+      addToast(isLogin ? 'Đăng nhập thành công!' : 'Tạo tài khoản thành công!', 'success');
+      navigate('/');
     } catch (err: any) {
-      setError(err.message);
-      addToast(err.message, 'error');
+      let msg = err.message;
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') msg = 'Email hoặc mật khẩu không đúng.';
+      else if (err.code === 'auth/email-already-in-use') msg = 'Email này đã được đăng ký.';
+      else if (err.code === 'auth/weak-password') msg = 'Mật khẩu phải có ít nhất 6 ký tự.';
+      else if (err.code === 'auth/user-not-found') msg = 'Tài khoản không tồn tại.';
+      else if (err.code === 'auth/network-request-failed') msg = 'Lỗi kết nối mạng. Vui lòng thử lại.';
+      else if (err.code === 'auth/too-many-requests') msg = 'Quá nhiều lần thử. Vui lòng thử lại sau.';
+      setError(msg);
+      addToast(msg, 'error');
     } finally {
       setLoading(false);
     }

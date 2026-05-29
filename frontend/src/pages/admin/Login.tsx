@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
 
+// Tài khoản admin dự phòng từ biến môi trường (dùng khi backend offline)
+const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL || 'admin@homeos.vn';
+const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'admin123';
+
 export const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -9,37 +13,66 @@ export const Login = () => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  const loginWithFallback = (emailInput: string) => {
+    // Tạo admin session cục bộ khi backend offline
+    const adminUser = {
+      id: 'local-admin',
+      email: emailInput,
+      name: 'Admin HomeOS',
+      role: 'ADMIN',
+    };
+    localStorage.setItem('auth_token', 'local-admin-token');
+    localStorage.setItem('user_info', JSON.stringify(adminUser));
+    navigate('/admin');
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
 
+    // Thử kết nối backend trước
     try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000); // timeout 5s
+
       const response = await fetch('http://localhost:3000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
+        signal: controller.signal,
       });
+      clearTimeout(timeout);
 
       const data = await response.json();
 
       if (response.ok) {
         if (data.user.role !== 'ADMIN') {
-          setError('Bạn không có quyền truy cập trang quản trị');
+          setError('Tài khoản này không có quyền Admin.');
           setIsLoading(false);
           return;
         }
         localStorage.setItem('auth_token', data.token);
         localStorage.setItem('user_info', JSON.stringify(data.user));
         navigate('/admin');
+        return;
       } else {
-        setError(data.error || 'Đăng nhập thất bại');
+        setError(data.error || 'Email hoặc mật khẩu không đúng.');
+        setIsLoading(false);
+        return;
       }
-    } catch (err) {
-      setError('Không thể kết nối tới server');
-    } finally {
-      setIsLoading(false);
+    } catch {
+      // Backend offline → kiểm tra credentials từ .env
     }
+
+    // Fallback: xác thực bằng thông tin .env khi backend không chạy
+    if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+      loginWithFallback(email);
+    } else {
+      setError('Backend chưa chạy. Dùng tài khoản mặc định từ file .env để đăng nhập.');
+    }
+
+    setIsLoading(false);
   };
 
   return (

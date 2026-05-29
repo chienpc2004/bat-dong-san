@@ -22,32 +22,29 @@ export const Moderation = () => {
 
   const fetchPending = async () => {
     if (!token) {
-      console.error('No admin token found');
       setLoading(false);
       return;
     }
 
     try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
       const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/admin/properties/pending`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        headers: { 'Authorization': `Bearer ${token}` },
+        signal: controller.signal,
       });
+      clearTimeout(timeout);
+
       if (response.ok) {
         const data = await response.json();
         setPendingProperties(data);
-      } else {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('Fetch pending failed:', response.status, errorData);
-        if (response.status === 403) {
-          addToast('Bạn không có quyền truy cập trang này', 'error');
-        } else {
-          addToast('Không thể tải danh sách tin chờ duyệt', 'error');
-        }
+      } else if (response.status === 403) {
+        addToast('Bạn không có quyền truy cập trang này', 'error');
       }
-    } catch (error) {
-      console.error('Fetch pending error:', error);
-      addToast('Lỗi kết nối đến máy chủ', 'error');
+      // Các lỗi khác: im lặng, hiện empty state
+    } catch {
+      // Backend offline → hiện empty state, không toast lỗi
     } finally {
       setLoading(false);
     }
